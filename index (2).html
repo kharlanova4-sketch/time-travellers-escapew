@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="ELC escape room: a review of British history – the Celts, the Romans, the Anglo-Saxons and Vikings, and the Normans.">
+<title>Time Travellers' Escape</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=IM+Fell+English:ital@0;1&family=Lexend:wght@400;500;700&family=JetBrains+Mono:wght@600;700&display=swap">
+<style>
+/* Layout: ELC red/white/grey. Sticky status bar (timer + 6 locks), one room card at a time, a lock panel at the foot of each room. Deliberately single (light) theme. */
+:root {
+  --red: #C8102E; --red-d: #9A0C23; --red-l: #FBE7EA;
+  --ink: #2A2624; --grey: #4D4D4D; --mid: #857E74; --line: #D8CDB8; --paper: #F3ECDD; --white: #FFFFFF; --parch: #FBF6EA; --stone: #5A5754;
+  --ok: #1E8E4E;
+  --display: "Cinzel", "Trajan Pro", Georgia, serif; --fell: "IM Fell English", Georgia, serif; --body: "Lexend", "Segoe UI", system-ui, sans-serif; --mono: "JetBrains Mono", Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--paper); color: var(--ink); font: 400 17px/1.55 var(--body); margin: 0; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--red); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--red); color: var(--white);
+  padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.bar-in { max-width: 1100px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.brand { font: 800 18px/1 var(--display); letter-spacing: .02em; }
+.brand small { display: block; font: 500 11px var(--body); letter-spacing: .16em; opacity: .8; margin-top: 3px; }
+.team { font-size: 15px; opacity: .9; }
+.spacer { flex: 1; }
+.locks { display: flex; gap: 6px; }
+.lk { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255,255,255,.45); display: grid; place-items: center; font: 700 13px var(--mono); }
+.lk.cur { border-color: var(--white); }
+.lk.done { background: var(--white); color: var(--red); border-color: var(--white); }
+.clock { font: 700 26px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.clock.warn { animation: pulse 1s infinite; }
+.pen { font-size: 13px; opacity: .85; }
+.ibtn { background: transparent; border: 1px solid rgba(255,255,255,.55); color: var(--white); border-radius: 8px; padding: 6px 10px; font-size: 14px; }
+.ibtn:hover { background: rgba(255,255,255,.12); }
+
+main { padding-block: 26px 60px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1100px; margin: 0 auto; display: grid; gap: 20px; }
+.room { background: var(--white); border: 1px solid var(--line); border-radius: 18px; padding: clamp(18px, 3vw, 34px); display: grid; gap: 20px; box-shadow: 0 1px 0 rgba(0,0,0,.03); }
+.era { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.era .no { font: 700 13px var(--mono); letter-spacing: .16em; color: var(--white); background: var(--red); padding: 4px 10px; border-radius: 6px; text-transform: uppercase; }
+.era .date { font: 600 13px var(--mono); color: var(--mid); letter-spacing: .08em; }
+.era h2 { flex-basis: 100%; margin: 4px 0 0; font: 800 clamp(26px, 4vw, 40px)/1.1 var(--display); text-wrap: balance; }
+.story { margin: 0; max-width: 70ch; font-size: 18px; color: var(--grey); }
+.story b { color: var(--red); font-weight: 600; }
+.task { margin: 0; font-weight: 500; font-size: 18px; }
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 10px; min-width: 0; }
+.card .q { font-size: 18px; }
+.card .q .n { font: 700 14px var(--mono); color: var(--red); margin-right: 8px; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt { display: inline-flex; align-items: center; gap: 10px; background: var(--white); border: 1.5px solid var(--line); border-radius: 10px; padding: 7px 12px; font-size: 17px; }
+.opt:hover { border-color: var(--mid); }
+.opt.on { border-color: var(--red); background: var(--red-l); }
+.badge { font: 700 15px var(--mono); min-width: 26px; height: 26px; padding: 0 6px; border-radius: 6px; display: grid; place-items: center; background: var(--grey); color: var(--white); }
+.opt.on .badge { background: var(--red); }
+
+.tl { display: grid; gap: 10px; }
+.tl-row { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.tl-row .badge { width: 34px; height: 34px; font-size: 17px; background: var(--red); }
+.tl-row select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--white); }
+
+.stone { background: linear-gradient(180deg, #8D8D8D, #6E6E6E); border-radius: 14px; padding: 18px; overflow-x: auto; }
+.stone svg { display: block; height: 90px; min-width: 300px; margin: 0 auto; }
+.okey { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.okc { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 6px 4px 4px; text-align: center; }
+.okc svg { width: 100%; height: 40px; display: block; }
+.okc span { font: 700 14px var(--mono); color: var(--red); }
+
+.lock { display: grid; gap: 12px; justify-items: start; background: var(--grey); color: var(--white); border-radius: 16px; padding: 20px; }
+.lock-head { display: flex; align-items: center; gap: 10px; font: 700 14px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+.lock-row { display: flex; flex-wrap: wrap; gap: 12px; width: 100%; }
+.lock input { flex: 1 1 220px; min-width: 0; max-width: 380px; background: var(--white); color: var(--ink); border: 2px solid var(--white); border-radius: 10px; padding: 12px 16px; font: 700 26px var(--mono); letter-spacing: .3em; text-transform: uppercase; }
+.lock input::placeholder { color: #B5B5B5; letter-spacing: .15em; }
+.btn { background: var(--red); color: var(--white); border: none; border-radius: 10px; padding: 14px 22px; font-weight: 700; font-size: 17px; }
+.btn:hover { background: var(--red-d); }
+.btn.ghost { background: transparent; color: var(--red); border: 1.5px solid var(--red); }
+.btn.ghost:hover { background: var(--red-l); }
+.lock .btn { background: var(--red); }
+.msg { min-height: 1.5em; font-size: 16px; }
+.msg.bad { color: #FFC2CB; }
+.msg.good { color: #B8F5CD; }
+.shake { animation: shake .4s; }
+.hints { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.hint { background: var(--red-l); border-left: 3px solid var(--red); padding: 8px 14px; border-radius: 0 8px 8px 0; font-size: 16px; }
+
+.hero { text-align: center; justify-items: center; }
+.hero h1 { margin: 0; font: 800 clamp(34px, 7vw, 64px)/1.05 var(--display); color: var(--red); text-wrap: balance; }
+.hero p { margin: 0; max-width: 62ch; font-size: 19px; color: var(--grey); }
+.timeline { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; width: 100%; max-width: 920px; }
+.timeline div { border-top: 4px solid var(--red); background: var(--paper); border-radius: 0 0 10px 10px; padding: 10px 12px; text-align: left; }
+.timeline b { display: block; font: 700 12px var(--mono); color: var(--red); letter-spacing: .1em; }
+.timeline small { color: var(--mid); }
+.field { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
+.field input { border: 1.5px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 18px; width: min(320px, 100%); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { background: var(--white); border: none; padding: 10px 14px; color: var(--grey); }
+.seg button.on { background: var(--red); color: var(--white); font-weight: 700; }
+
+.overlay { position: fixed; inset: 0; z-index: 20; background: rgba(30,30,30,.7); display: grid; place-items: center; padding: 20px; }
+.ovbox { background: var(--white); border-radius: 18px; padding: 26px; max-width: 760px; width: 100%; max-height: 90vh; overflow: auto; display: grid; gap: 14px; }
+.ovbox h3 { margin: 0; font: 800 26px var(--display); color: var(--red); }
+.key { width: 100%; border-collapse: collapse; font-size: 15px; }
+.key td { border-top: 1px solid var(--line); padding: 8px 6px; vertical-align: top; }
+.key td:first-child { color: var(--red); font-weight: 600; white-space: nowrap; }
+.key code { font: 700 16px var(--mono); }
+.cert { text-align: center; display: grid; gap: 14px; justify-items: center; border: 6px double var(--red); border-radius: 18px; padding: 30px 20px; background: var(--white); }
+.cert h2 { margin: 0; font: 800 clamp(30px, 6vw, 52px)/1.1 var(--display); color: var(--red); }
+.stats { display: flex; flex-wrap: wrap; gap: 12px 30px; justify-content: center; }
+.stats div { display: grid; }
+.stats b { font: 700 28px var(--mono); }
+.stats span { font-size: 13px; color: var(--mid); text-transform: uppercase; letter-spacing: .1em; }
+canvas#fx { position: fixed; inset: 0; pointer-events: none; z-index: 30; width: 100%; height: 100%; }
+
+/* ---- ancient layer ---- */
+body { background: radial-gradient(1200px 700px at 20% -10%, #F8F1E2 0%, transparent 60%), radial-gradient(900px 600px at 110% 30%, #E9DFC9 0%, transparent 60%), repeating-linear-gradient(0deg, rgba(120,100,70,.035) 0 2px, transparent 2px 5px), #EFE7D6; }
+.bar { border-bottom: 0; box-shadow: 0 2px 0 #9A0C23; }
+.bar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -14px; height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='14' viewBox='0 0 40 14'%3E%3Cpath d='M0 7 Q10 -3 20 7 T40 7' fill='none' stroke='%23FFFFFF' stroke-opacity='.55' stroke-width='2'/%3E%3Cpath d='M0 7 Q10 17 20 7 T40 7' fill='none' stroke='%23FFFFFF' stroke-opacity='.55' stroke-width='2'/%3E%3C/svg%3E") repeat-x, #C8102E; background-size: 40px 14px; opacity: 1; pointer-events: none; }
+.brand { font-family: var(--display); letter-spacing: .06em; }
+main { padding-block: 40px 60px; }
+.room { position: relative; background: var(--parch); border: 1px solid #CDBF9F; box-shadow: 0 0 0 6px var(--parch), 0 0 0 7px #CDBF9F, 0 14px 30px rgba(70,50,20,.12); border-radius: 6px; }
+/* fix */
+.room { grid-template-columns: minmax(0, 1fr); padding-top: clamp(26px, 4vw, 40px); }
+.room::before, .room::after { content: ""; position: absolute; width: 40px; height: 40px; background-size: 40px 40px !important; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke='%23C8102E' stroke-width='2.5' stroke-opacity='.7'%3E%3Cpath d='M4 40 V4 H40'/%3E%3Cpath d='M12 32 V12 H32'/%3E%3Ccircle cx='12' cy='12' r='5'/%3E%3Cpath d='M20 20 q8 -10 16 0 q-8 10 -16 0z'/%3E%3C/g%3E%3C/svg%3E") no-repeat; pointer-events: none; }
+.room::before { top: 4px; left: 4px; }
+.room::after { bottom: 4px; right: 4px; transform: rotate(180deg); }
+.era-art { width: 110px; height: 90px; margin-left: auto; flex: none; }
+.era { align-items: flex-start; }
+.era-text { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; flex: 1 1 320px; min-width: 0; }
+.era h2 { font-family: var(--display); letter-spacing: .03em; color: var(--ink); }
+.rule { height: 18px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='18' viewBox='0 0 36 18'%3E%3Cpath d='M0 16 H8 V4 H26 V12 H16 V8 M18 16 H36' fill='none' stroke='%23C8102E' stroke-opacity='.55' stroke-width='2.2'/%3E%3C/svg%3E") repeat-x; background-size: 36px 18px; opacity: .9; }
+.story { font-family: var(--fell); font-size: 21px; line-height: 1.45; color: #4A433B; }
+.story::first-letter { font-family: var(--display); font-size: 2.3em; float: left; line-height: .9; padding: 4px 8px 0 0; color: var(--red); }
+.card { background: #FFFDF7; border: 1px solid #DCCFB4; border-radius: 4px; box-shadow: inset 0 0 0 4px #FFFDF7, inset 0 0 0 5px #EFE5CF; }
+.opt { background: #FFFDF7; border-color: #D8CDB8; border-radius: 6px; }
+.badge { background: var(--stone); border-radius: 50%; min-width: 28px; height: 28px; font-family: var(--display); font-weight: 800; }
+.tl-row { background: #FFFDF7; border-color: #DCCFB4; border-radius: 4px; }
+.lock { position: relative; background: linear-gradient(rgba(40,38,36,.82), rgba(40,38,36,.9)), repeating-linear-gradient(0deg, transparent 0 22px, rgba(255,255,255,.06) 22px 24px), repeating-linear-gradient(90deg, transparent 0 46px, rgba(255,255,255,.05) 46px 48px), #5A5754; border-radius: 8px; border: 2px solid #3A3836; }
+.lock-head { font-family: var(--display); letter-spacing: .18em; }
+.seal { width: 40px; height: 40px; flex: none; }
+.lock input { background: #FBF6EA; border-color: #E9DFC9; border-radius: 6px; }
+.btn { font-family: var(--display); letter-spacing: .06em; border-radius: 6px; }
+.hint { background: #FFF6E8; font-family: var(--fell); font-size: 18px; }
+.hero h1 { font-family: var(--display); letter-spacing: .04em; }
+.hero p { font-family: var(--fell); font-size: 21px; color: #4A433B; }
+.timeline { position: relative; }
+.timeline div { background: #FFFDF7; border-top-color: var(--red); box-shadow: 0 1px 0 #DCCFB4; }
+.timeline svg { width: 56px; height: 46px; display: block; margin-bottom: 4px; }
+.cert { background: var(--parch); border-color: var(--red); }
+.cert h2 { font-family: var(--display); }
+.stone { border-radius: 10px; background: radial-gradient(circle at 30% 20%, #A3A09B, #6E6B67 70%); box-shadow: inset 0 0 0 3px rgba(0,0,0,.15), inset 0 8px 20px rgba(255,255,255,.12); }
+.okc { background: #FFFDF7; border-color: #DCCFB4; }
+@media (max-width: 560px) { .era-art { width: 80px; height: 66px; } }
+
+@keyframes pulse { 50% { opacity: .45; } }
+@keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+@media (max-width: 560px) { .clock { font-size: 22px; } }
+</style>
+</head>
+<body>
+
+<div class="bar"><div class="bar-in">
+  <span class="brand">Time Travellers' Escape<small>ELC · BRITISH HISTORY</small></span>
+  <span class="team" id="teamLbl"></span>
+  <span class="spacer"></span>
+  <div class="locks" id="locks" aria-label="Locks opened"></div>
+  <span class="clock" id="clock">40:00</span>
+  <span class="pen" id="pen"></span>
+  <button class="ibtn" id="pauseBtn" type="button">Pause</button>
+  <button class="ibtn" id="teacherBtn" type="button">Teacher</button>
+</div></div>
+<main><div class="wrap" id="app"></div></main>
+<canvas id="fx" hidden></canvas>
+<div class="overlay" id="ov" hidden><div class="ovbox" id="ovbox"></div></div>
+
+<script>
+const ROOMS = [
+  { era: 'The Celts', date: 'about 2,000 years ago', name: 'The Celtic Village', type: 'choice',
+    story: 'Your time machine crashes next to a roundhouse. A <b>druid</b> blocks the way: “Only people who know the Celts can pass!”',
+    task: 'Choose the correct answers. The letters make the password.',
+    items: [
+      ['Celtic houses were called…', [['castles', 'K'], ['roundhouses', 'D'], ['longhouses', 'P']]],
+      ['A metal ring that Celts wore around the neck was a…', [['torc', 'R'], ['brooch', 'S'], ['helmet', 'M']]],
+      ['Halloween comes from the Celtic festival…', [['Saturn', 'A'], ['Easter', 'O'], ['Samhain', 'U']]],
+      ["Lindow Man's last meal was…", [['pizza', 'E'], ['burnt bread', 'I'], ['fish', 'Y']]],
+      ['Druids learned everything…', [['from books', 'T'], ['online', 'L'], ['by heart', 'D']]],
+    ], answer: 'DRUID', placeholder: 'password',
+    hints: ['Celtic houses were round, and the torc was a neck ring.', 'Lindow Man ate burnt bread. Druids didn\'t write books.'] },
+  { era: 'The Romans', date: 'AD 43 – AD 410', name: 'The Roman Fort', type: 'choice',
+    story: 'You run along a straight Roman road and reach a fort on <b>Hadrian\'s Wall</b>. A soldier called Marcus shows you a number lock.',
+    task: 'Past Simple! The numbers on the correct answers open the gate.',
+    items: [
+      ['The Romans ___ in Britain in AD 43.', [['arrive', '1'], ['arrived', '4'], ['arrove', '9']]],
+      ['Hadrian ___ a wall across the north of England.', [['builded', '8'], ['build', '6'], ['built', '3']]],
+      ['The Romans ___ control Scotland.', [["didn't", '1'], ["weren't", '2'], ["don't", '5']]],
+      ['___ Boudica burn Londinium? – Yes, she did.', [['Was', '0'], ['Did', '2'], ['Does', '6']]],
+    ], answer: '4312', placeholder: '4 digits',
+    hints: ['Regular verb + ed: arrive → arrived. Irregular: build → built.', 'Negatives and questions use did: didn\'t control, Did she burn…?'] },
+  { era: 'The Vikings', date: 'from about AD 800', name: 'The Viking Longship', type: 'tf',
+    story: 'You hide on a <b>Viking longship</b>. The captain says: “Tell me which stories are true, and I\'ll let you go!”',
+    task: 'True or false? Use the letter for your answer. Four letters make the name of a Viking god.',
+    items: [
+      ['Vikings came from Denmark and Norway.', 'O', 'A'],
+      ['Viking warriors wore helmets with horns.', 'K', 'D'],
+      ['Bluetooth got its name from a Viking king.', 'I', 'E'],
+      ['Viking children went to school every day.', 'S', 'N'],
+    ], answer: 'ODIN', placeholder: 'name',
+    hints: ['Only two sentences are true.', 'Vikings had no horns on their helmets, and children helped on the farm.'] },
+  { era: 'The Anglo-Saxons', date: 'AD 410 – 1066', name: 'The Anglo-Saxon Hall', type: 'timeline',
+    story: 'In a great hall, an Anglo-Saxon king is angry: “My history book is in the wrong order!” Help him fix it.',
+    task: 'Put the events in time order. Then write their numbers in that order.',
+    items: [
+      ['7', 'Augustine came to England to tell people about Christianity.'],
+      ['5', 'Vikings from Denmark and Norway began to attack Britain.'],
+      ['3', 'The Roman soldiers left Britain.'],
+      ['9', 'A king was buried in a ship at Sutton Hoo.'],
+    ], answer: '3795', placeholder: '4 digits',
+    hints: ['The Romans left in AD 410. Augustine came in AD 597.', 'The Sutton Hoo king died in the 7th century (the 600s). The Vikings came around AD 800.'] },
+  { era: 'The Normans', date: '1066', name: 'The Norman Castle', type: 'choice',
+    story: 'It\'s 1066. You are inside the walls of a new stone castle. The guard laughs: “Only the best English speakers can leave!”',
+    task: 'Comparatives and superlatives! The letters make a word.',
+    items: [
+      ['A stone castle was ___ than a wooden one.', [['stronger', 'C'], ['more strong', 'B']]],
+      ['1066 is ___ famous date in British history.', [['the more', 'U'], ['the most', 'A']]],
+      ["William's army was ___ than Harold's.", [['faster', 'S'], ['more fast', 'E']]],
+      ['In the feudal system, the serfs had ___ life.', [['the baddest', 'O'], ['the worst', 'T']]],
+      ['The king was ___ person in England.', [['the richest', 'L'], ['the most rich', 'R']]],
+      ['The Bayeux Tapestry is ___ than a bus.', [['more long', 'I'], ['longer', 'E']]],
+    ], answer: 'CASTLE', placeholder: 'word',
+    hints: ['Short adjectives: + er / the + est. Long ones: more / the most.', 'Irregular: bad → worse → the worst.'] },
+  { era: 'Back to today', date: 'now', name: 'The Time Machine', type: 'ogham', word: 'HOME',
+    story: 'You find your time machine! It works, but the start code is written in <b>Ogham</b>, the old Celtic alphabet.',
+    task: 'Decode the word on the stone and type it to fly home.',
+    answer: 'HOME', placeholder: 'word',
+    hints: ['Lines above the long line: H D T C Q. Diagonal lines: M G NG Z R.', 'Straight lines across: A O U E I.'] },
+];
+
+
+const ART = [
+  `<svg viewBox="0 0 110 90" aria-hidden="true"><path d="M8 52 L55 14 L102 52 Z" fill="#B9A276"/><path d="M14 50 L55 18 L96 50" fill="none" stroke="#8C7648" stroke-width="2"/><rect x="20" y="52" width="70" height="30" fill="#7A5A3A"/><rect x="47" y="60" width="16" height="22" fill="#2A2624"/><path d="M55 12 q-6 -8 0 -12" stroke="#9A948C" stroke-width="3" fill="none"/></svg>`,
+  `<svg viewBox="0 0 110 90" aria-hidden="true"><path d="M30 46 Q32 10 55 10 Q78 10 80 46 Z" fill="#C8102E"/><path d="M28 48 Q30 22 55 20 Q80 22 82 48 L74 48 L74 34 Q55 26 36 34 L36 48 Z" fill="#B8A06A" stroke="#6E5A30" stroke-width="2"/><path d="M36 48 L36 76 L46 80 L46 44 Z M74 48 L74 76 L64 80 L64 44 Z" fill="#B8A06A" stroke="#6E5A30" stroke-width="2"/><rect x="24" y="44" width="62" height="7" fill="#D4BC82" stroke="#6E5A30" stroke-width="2"/></svg>`,
+  `<svg viewBox="0 0 110 90" aria-hidden="true"><line x1="55" y1="64" x2="55" y2="10" stroke="#4A3524" stroke-width="3"/><rect x="31" y="14" width="48" height="36" fill="#FBF6EA" stroke="#4A3524" stroke-width="2"/><rect x="35" y="14" width="8" height="36" fill="#C8102E"/><rect x="51" y="14" width="8" height="36" fill="#C8102E"/><rect x="67" y="14" width="8" height="36" fill="#C8102E"/><path d="M8 62 Q55 86 102 62 L96 72 Q55 92 14 72 Z" fill="#7A5A3A" stroke="#4A3524" stroke-width="2"/><path d="M98 62 Q108 52 102 40" stroke="#4A3524" stroke-width="4" fill="none"/><path d="M12 62 Q2 52 8 40" stroke="#4A3524" stroke-width="4" fill="none"/>${[0,1,2,3,4].map(i=>`<circle cx="${26+i*15}" cy="${70+Math.sin(i/4*Math.PI)*5}" r="5" fill="${i%2?'#D4BC82':'#C8102E'}"/>`).join('')}</svg>`,
+  `<svg viewBox="0 0 110 90" aria-hidden="true"><path d="M30 56 Q30 14 55 12 Q80 14 80 56 Z" fill="#8F969C" stroke="#4D4D4D" stroke-width="2.5"/><rect x="51" y="12" width="8" height="46" fill="#C9A44A"/><path d="M34 46 H76" stroke="#C9A44A" stroke-width="5"/><path d="M38 52 Q46 46 52 52 Q46 56 38 52 Z M58 52 Q64 46 72 52 Q64 56 58 52 Z" fill="#2A2624"/><path d="M30 56 L26 80 L40 82 L42 56 Z M80 56 L84 80 L70 82 L68 56 Z" fill="#7D858B" stroke="#4D4D4D" stroke-width="2"/><path d="M45 64 Q55 60 65 64 L65 74 Q55 78 45 74 Z" fill="#8F969C" stroke="#4D4D4D" stroke-width="2"/></svg>`,
+  `<svg viewBox="0 0 110 90" aria-hidden="true"><rect x="28" y="28" width="54" height="56" fill="#B7AE9C" stroke="#857C6B" stroke-width="2"/>${[0,1,2,3].map(i=>`<rect x="${28+i*15}" y="18" width="9" height="12" fill="#B7AE9C" stroke="#857C6B" stroke-width="2"/>`).join('')}<rect x="10" y="40" width="18" height="44" fill="#A79E8C" stroke="#857C6B" stroke-width="2"/><rect x="82" y="40" width="18" height="44" fill="#A79E8C" stroke="#857C6B" stroke-width="2"/><path d="M47 84 V66 Q55 56 63 66 V84 Z" fill="#3A3026"/><line x1="55" y1="18" x2="55" y2="2" stroke="#4A3524" stroke-width="2"/><path d="M55 2 L72 7 L55 12 Z" fill="#C8102E"/></svg>`,
+  `<svg viewBox="0 0 110 90" aria-hidden="true"><circle cx="55" cy="45" r="34" fill="#FBF6EA" stroke="#C8102E" stroke-width="4"/><circle cx="55" cy="45" r="27" fill="none" stroke="#4D4D4D" stroke-width="1.5" stroke-dasharray="2 4"/><line x1="55" y1="45" x2="55" y2="24" stroke="#2A2624" stroke-width="4" stroke-linecap="round"/><line x1="55" y1="45" x2="70" y2="52" stroke="#C8102E" stroke-width="4" stroke-linecap="round"/><circle cx="55" cy="45" r="4" fill="#2A2624"/><path d="M90 30 q12 15 0 30" fill="none" stroke="#4D4D4D" stroke-width="3"/><path d="M20 30 q-12 15 0 30" fill="none" stroke="#4D4D4D" stroke-width="3"/></svg>`,
+];
+const SEAL = `<svg class="seal" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 C26 3 27 6 32 7 C36 10 35 14 38 18 C38 24 35 26 34 31 C30 35 26 34 22 38 C16 38 14 35 9 34 C5 30 6 26 2 22 C2 16 5 14 6 9 C10 5 14 6 20 2 Z" fill="#C8102E"/><circle cx="20" cy="20" r="11" fill="none" stroke="#F7C9D0" stroke-width="1.5"/><text x="20" y="25" text-anchor="middle" font-family="Cinzel, Georgia, serif" font-weight="800" font-size="13" fill="#FFF">ELC</text></svg>`;
+
+const OG = { B: ['b', 1], L: ['b', 2], F: ['b', 3], S: ['b', 4], N: ['b', 5], H: ['h', 1], D: ['h', 2], T: ['h', 3], C: ['h', 4], Q: ['h', 5], M: ['m', 1], G: ['m', 2], NG: ['m', 3], Z: ['m', 4], R: ['m', 5], A: ['a', 1], O: ['a', 2], U: ['a', 3], E: ['a', 4], I: ['a', 5] };
+function oghamSVG(letters, { stroke = '#FFFFFF', sw = 4, gap = 10, pad = 14, letterGap = 22, h = 80 } = {}) {
+  const mid = h / 2; let x = pad, paths = '';
+  letters.forEach((L, i) => {
+    const [g, n] = OG[L];
+    for (let k = 0; k < n; k++) {
+      const cx = x + k * gap;
+      if (g === 'b') paths += `<line x1="${cx}" y1="${mid}" x2="${cx}" y2="${mid + 22}"/>`;
+      if (g === 'h') paths += `<line x1="${cx}" y1="${mid - 22}" x2="${cx}" y2="${mid}"/>`;
+      if (g === 'm') paths += `<line x1="${cx - 6}" y1="${mid + 22}" x2="${cx + 6}" y2="${mid - 22}"/>`;
+      if (g === 'a') paths += `<line x1="${cx}" y1="${mid - 9}" x2="${cx}" y2="${mid + 9}"/>`;
+    }
+    x += (n - 1) * gap + (i < letters.length - 1 ? letterGap : 0);
+  });
+  const w = x + pad;
+  return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Ogham writing"><g stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" fill="none"><line x1="2" y1="${mid}" x2="${w - 2}" y2="${mid}"/>${paths}</g></svg>`;
+}
+
+const DUR = { 30: 1800, 40: 2400, 50: 3000 };
+const fresh = () => ({ phase: 'intro', team: '', dur: 40, room: 0, solved: [], hints: {}, penalty: 0, elapsed: 0, running: false, sel: {}, inputs: {}, endTime: null, timeUp: false });
+let S = fresh();
+const $ = (s) => document.querySelector(s);
+const app = $('#app');
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const remaining = () => DUR[S.dur] - S.elapsed - S.penalty;
+const fmt = (sec) => { sec = Math.max(0, Math.round(sec)); return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'); };
+let last = null;
+function tick(now) {
+  if (S.running && S.phase === 'play') { if (last != null) S.elapsed += (now - last) / 1000; last = now; if (remaining() <= 0 && !S.timeUp) { S.timeUp = true; timeUp(); } } else last = null;
+  drawBar(); requestAnimationFrame(tick);
+}
+function drawBar() {
+  const c = $('#clock'); c.textContent = fmt(remaining()); c.classList.toggle('warn', S.phase === 'play' && remaining() < 300);
+  $('#pen').textContent = S.penalty ? `+${S.penalty / 60} min hints` : '';
+  $('#teamLbl').textContent = S.team ? 'Team: ' + S.team : '';
+  $('#pauseBtn').hidden = S.phase !== 'play'; $('#pauseBtn').textContent = S.running ? 'Pause' : 'Resume';
+  const L = $('#locks'); if (L.childElementCount !== ROOMS.length) L.innerHTML = ROOMS.map((_, i) => `<span class="lk">${i + 1}</span>`).join('');
+  [...L.children].forEach((el, i) => { el.className = 'lk' + (S.solved.includes(i) ? ' done' : (i === S.room && S.phase === 'play' ? ' cur' : '')); el.title = ROOMS[i].name; });
+}
+
+function render() { if (S.phase === 'intro') return intro(); if (S.phase === 'won') return win(); room(); }
+function intro() {
+  app.innerHTML = `<section class="room hero">
+    <div class="era-art" style="margin:0 auto;width:120px;height:98px">${ART[5]}</div>
+    <h1>Time Travellers' Escape</h1>
+    <p>Your class built a time machine – but it crashed! You are stuck in the past. Travel through <strong>six rooms</strong>, from the Celts to the Normans, and open every lock with your English and your history. Can you get home before the time runs out?</p>
+    <div class="timeline">${ROOMS.map((r, i) => `<div>${ART[i]}<b>LOCK ${i + 1}</b>${r.name}<br><small>${r.era}</small></div>`).join('')}</div>
+    <div class="field"><label for="teamIn">Team name</label><input id="teamIn" maxlength="30" placeholder="e.g. The Druids" value="${esc(S.team)}"></div>
+    <div class="field"><span>Time</span><div class="seg" role="group" aria-label="Game time">${[30, 40, 50].map((m) => `<button type="button" data-dur="${m}" class="${S.dur === m ? 'on' : ''}">${m} min</button>`).join('')}</div></div>
+    <button class="btn" id="startBtn" type="button">Start the time machine</button>
+    <p style="font-size:14px;color:var(--mid)">Each hint adds 1 minute. Wrong codes are free – but think first!</p>
+  </section>`;
+  app.querySelectorAll('[data-dur]').forEach((b) => b.onclick = () => { S.dur = +b.dataset.dur; render(); });
+  $('#teamIn').oninput = (e) => { S.team = e.target.value; };
+  $('#startBtn').onclick = () => { S.team = $('#teamIn').value.trim() || 'Time Travellers'; S.phase = 'play'; S.running = true; render(); };
+}
+function optBtn(i, k, j, t, b) { return `<button type="button" class="opt ${S.sel[i + '-' + k] === j ? 'on' : ''}" data-k="${k}" data-j="${j}"><span>${esc(t)}</span><span class="badge">${b}</span></button>`; }
+function room() {
+  const i = S.room, R = ROOMS[i];
+  let body = '';
+  if (R.type === 'choice') body = `<div class="grid">${R.items.map(([q, o], k) => `<div class="card"><div class="q"><span class="n">${String(k + 1).padStart(2, '0')}</span>${esc(q)}</div><div class="opts">${o.map(([t, b], j) => optBtn(i, k, j, t, b)).join('')}</div></div>`).join('')}</div>`;
+  if (R.type === 'tf') body = `<div class="grid">${R.items.map(([q, T, F], k) => `<div class="card"><div class="q"><span class="n">${String(k + 1).padStart(2, '0')}</span>${esc(q)}</div><div class="opts">${optBtn(i, k, 0, 'True', T)}${optBtn(i, k, 1, 'False', F)}</div></div>`).join('')}</div>`;
+  if (R.type === 'timeline') body = `<div class="tl">${R.items.map(([n, t], k) => `<div class="tl-row"><span class="badge">${n}</span><span>${esc(t)}</span><label>Order <select data-k="${k}" aria-label="Order for event ${n}"><option value="">–</option>${[1, 2, 3, 4].map((v) => `<option ${S.sel[i + '-' + k] == v ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>`).join('')}</div>`;
+  if (R.type === 'ogham') {
+    const order = ['B', 'L', 'F', 'S', 'N', 'H', 'D', 'T', 'C', 'Q', 'M', 'G', 'NG', 'Z', 'R', 'A', 'O', 'U', 'E', 'I'];
+    body = `<div class="stone">${oghamSVG(R.word.split(''), { gap: 11, h: 90 })}</div>
+      <div><p class="task" style="margin-bottom:10px">The Ogham key</p><div class="okey">${order.map((L) => `<div class="okc">${oghamSVG([L], { stroke: '#2A2A2A', sw: 3, gap: 7, pad: 8, h: 56 })}<span>${L === 'F' ? 'F/V' : L}</span></div>`).join('')}</div></div>`;
+  }
+  const used = S.hints[i] || 0;
+  app.innerHTML = `<section class="room">
+    <div class="era"><div class="era-text"><span class="no">Lock ${i + 1} of 6</span><span class="date">${R.era.toUpperCase()} · ${R.date}</span><h2>${R.name}</h2></div><div class="era-art">${ART[i]}</div></div><div class="rule" aria-hidden="true"></div>
+    <p class="story">${R.story}</p><p class="task">${R.task}</p>${body}
+    <div class="hints">${R.hints.map((h, k) => k < used ? `<div class="hint">Hint ${k + 1}: ${esc(h)}</div>` : '').join('')}${used < R.hints.length ? `<button class="btn ghost" id="hintBtn" type="button">Show hint ${used + 1} (+1 min)</button>` : ''}</div>
+    <div class="lock" id="lock"><div class="lock-head">${SEAL} Lock ${i + 1}</div>
+      <div class="lock-row"><input id="code${i}" autocomplete="off" spellcheck="false" placeholder="${R.placeholder}" value="${esc(S.inputs[i] || '')}" aria-label="Code for lock ${i + 1}"><button class="btn" id="tryBtn" type="button">Open the lock</button></div>
+      <div class="msg" id="msg" role="status"></div></div>
+  </section>`;
+  app.querySelectorAll('.opt').forEach((b) => b.onclick = () => { const key = i + '-' + b.dataset.k, j = +b.dataset.j; S.sel[key] = S.sel[key] === j ? undefined : j; b.parentElement.querySelectorAll('.opt').forEach((o) => o.classList.toggle('on', +o.dataset.j === S.sel[key])); });
+  app.querySelectorAll('select').forEach((s) => s.onchange = () => { S.sel[i + '-' + s.dataset.k] = s.value; });
+  const code = $('#code' + i); code.oninput = () => { S.inputs[i] = code.value; }; code.onkeydown = (e) => { if (e.key === 'Enter') tryCode(); };
+  $('#tryBtn').onclick = tryCode;
+  const hb = $('#hintBtn'); if (hb) hb.onclick = () => { S.hints[i] = used + 1; S.penalty += 60; room(); };
+}
+const norm = (t) => String(t).toUpperCase().replace(/[^A-Z0-9]/g, '');
+function tryCode() {
+  const i = S.room, R = ROOMS[i], v = norm($('#code' + i).value), msg = $('#msg');
+  if (!v) { msg.className = 'msg bad'; msg.textContent = 'Type the code first.'; return; }
+  if (v === R.answer) {
+    msg.className = 'msg good'; msg.textContent = 'Click! The lock opens.';
+    if (!S.solved.includes(i)) S.solved.push(i);
+    setTimeout(() => { if (i === ROOMS.length - 1) { S.phase = 'won'; S.running = false; S.endTime = remaining(); burst(); } else S.room = i + 1; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 900);
+  } else {
+    msg.className = 'msg bad'; msg.textContent = `“${v}” doesn't open the lock. Check your answers and try again.`;
+    const L = $('#lock'); L.classList.remove('shake'); void L.offsetWidth; L.classList.add('shake');
+  }
+}
+function win() {
+  const used = Object.values(S.hints).reduce((a, b) => a + b, 0);
+  app.innerHTML = `<section class="cert">
+    <span style="font:700 13px var(--mono);letter-spacing:.2em;color:var(--mid)">ELC · TIME MACHINE REPAIRED</span>
+    <h2>Welcome home!</h2>
+    <p style="margin:0;font-size:20px">Well done, <strong>${esc(S.team)}</strong>! You travelled through 2,000 years of British history and got back safely.</p>
+    <div class="stats"><div><b>${fmt(DUR[S.dur] - S.endTime)}</b><span>time taken</span></div><div><b>${used}</b><span>hints used</span></div><div><b>${fmt(S.endTime)}</b><span>time left</span></div></div>
+    <button class="btn ghost" id="again" type="button">Play again with a new team</button></section>`;
+  $('#again').onclick = () => { const d = S.dur; S = fresh(); S.dur = d; render(); };
+}
+function openOv(h) { $('#ovbox').innerHTML = h; $('#ov').hidden = false; }
+function closeOv() { $('#ov').hidden = true; }
+$('#ov').onclick = (e) => { if (e.target.id === 'ov') closeOv(); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOv(); });
+function timeUp() {
+  S.running = false;
+  openOv(`<h3>Time is up!</h3><p style="margin:0">${esc(S.team)} opened ${S.solved.length} of 6 locks. Keep playing?</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="keep" type="button">Keep playing</button><button class="btn ghost" id="cls" type="button">Close</button></div>`);
+  $('#keep').onclick = () => { S.running = true; closeOv(); }; $('#cls').onclick = closeOv;
+}
+function detail(R) {
+  if (R.type === 'choice') return R.items.map(([, o], k) => `${k + 1} ${o.find(([, b]) => b === R.answer[k])[0]}`).join(' · ');
+  if (R.type === 'tf') return R.items.map(([q, T], k) => `${k + 1} ${R.answer[k] === T ? 'True' : 'False'}`).join(' · ');
+  if (R.type === 'timeline') return 'Romans left (410) → Augustine (597) → Sutton Hoo (600s) → Vikings (about 800)';
+  return 'Ogham: H-O-M-E';
+}
+$('#teacherBtn').onclick = () => {
+  const was = S.running; S.running = false;
+  openOv(`<h3>Teacher panel</h3><p style="margin:0;color:var(--mid);font-size:15px">The timer is paused. Don't show this screen to the class!</p>
+    <table class="key"><tbody>${ROOMS.map((R, i) => `<tr><td>Lock ${i + 1}</td><td>${R.name}<br><span style="color:var(--mid);font-size:14px">${esc(detail(R))}</span></td><td><code>${R.answer}</code></td></tr>`).join('')}</tbody></table>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">${S.phase === 'play' ? '<button class="btn ghost" id="skip" type="button">Open the current lock</button>' : ''}<button class="btn ghost" id="addt" type="button">+5 minutes</button><button class="btn ghost" id="reset" type="button">Restart game</button><button class="btn" id="cls" type="button">Close</button></div><div id="confirm" class="msg"></div>`);
+  const resume = () => { if (was && S.phase === 'play' && !S.timeUp) S.running = true; };
+  $('#cls').onclick = () => { closeOv(); resume(); };
+  $('#addt').onclick = () => { S.elapsed -= 300; S.timeUp = remaining() <= 0; $('#confirm').style.color = 'var(--ok)'; $('#confirm').textContent = '5 minutes added.'; };
+  const sk = $('#skip'); if (sk) sk.onclick = () => { closeOv(); $('#code' + S.room).value = ROOMS[S.room].answer; S.running = was; tryCode(); };
+  $('#reset').onclick = () => { const c = $('#confirm'); c.style.color = 'var(--red)'; c.innerHTML = 'Restart and lose this team\'s progress? <button class="btn" id="yes" type="button" style="margin-left:8px;padding:8px 14px">Yes, restart</button>'; $('#yes').onclick = () => { const d = S.dur; S = fresh(); S.dur = d; closeOv(); render(); }; };
+};
+$('#pauseBtn').onclick = () => { S.running = !S.running; };
+function burst() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cv = $('#fx'); cv.hidden = false; const ctx = cv.getContext('2d');
+  const W = cv.width = innerWidth * devicePixelRatio, H = cv.height = innerHeight * devicePixelRatio;
+  const cols = ['#C8102E', '#4D4D4D', '#FFFFFF', '#F2A7B5', '#9A0C23'];
+  const P = Array.from({ length: 160 }, () => ({ x: W / 2, y: H * .35, vx: (Math.random() - .5) * 22, vy: -Math.random() * 22 - 6, r: 4 + Math.random() * 6, c: cols[Math.random() * cols.length | 0], a: Math.random() * 6 }));
+  let t = 0; (function f() { ctx.clearRect(0, 0, W, H); P.forEach((p) => { p.vy += .5; p.x += p.vx; p.y += p.vy; p.a += .2; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c; ctx.strokeStyle = '#ccc'; ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); ctx.restore(); }); if (++t < 170) requestAnimationFrame(f); else { ctx.clearRect(0, 0, W, H); cv.hidden = true; } })();
+}
+function start(data) { if (data && data.S) S = Object.assign(fresh(), data.S); window.claude?.hot?.snapshot?.(() => ({ S })); render(); drawBar(); requestAnimationFrame(tick); }
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+
+</body>
+</html>
